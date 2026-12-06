@@ -89,6 +89,10 @@ args = Seq2SeqTrainingArguments(
     dataloader_num_workers=4 if cuda else 0, remove_unused_columns=False, label_names=["labels"], seed=a.seed)
 trainer = Seq2SeqTrainer(model=model, args=args, train_dataset=DS(), data_collator=collate)
 ckpts = sorted(Path(a.out).glob("checkpoint-*"), key=lambda p: int(p.name.split("-")[1]))
+bad = [p.name for p in ckpts if not ((p / "adapter_model.safetensors").exists() and (p / "optimizer.pt").exists())]
+if bad: print("skipping incomplete checkpoints (weights or optimizer missing):", bad)
+ckpts = [p for p in ckpts if p.name not in bad]
+print("resuming from", ckpts[-1].name if ckpts else "scratch")
 trainer.train(resume_from_checkpoint=str(ckpts[-1]) if ckpts else None)
 
 # save adapter + merged full model (for CTranslate2 conversion)
