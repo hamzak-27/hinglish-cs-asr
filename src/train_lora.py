@@ -24,6 +24,7 @@ ap.add_argument("--max_steps", type=int, default=-1); ap.add_argument("--limit",
 ap.add_argument("--hours", type=float, default=0, help="subsample training audio to this many hours")
 ap.add_argument("--specaug", action="store_true"); ap.add_argument("--save_steps", type=int, default=500)
 ap.add_argument("--seed", type=int, default=0)
+ap.add_argument("--merge_from", default="", help="finish early: merge this checkpoint dir into the base model and save; no training, no train data needed")
 a = ap.parse_args()
 random.seed(a.seed); torch.manual_seed(a.seed)
 
@@ -32,6 +33,24 @@ tok, fe = proc.tokenizer, proc.feature_extractor
 tok.set_prefix_tokens(language="hindi", task="transcribe", predict_timestamps=False)  # from_pretrained kwargs alone don't stick
 _pre = tok.convert_ids_to_tokens(tok("x").input_ids[:4])
 assert _pre == ["<|startoftranscript|>", "<|hi|>", "<|transcribe|>", "<|notimestamps|>"], _pre
+
+if a.merge_from:  # same save layout as the end of a normal run: {out}/adapter + {out}/merged
+    from peft import PeftModel
+    ck = Path(a.merge_from)
+    assert (ck / "adapter_model.safetensors").exists(), f"no adapter weights in {ck}"
+    st = json.load(open(ck / "trainer_state.json"))
+    print(f"finishing early from {ck.name}: step {st['global_step']} of {st['max_steps']}")
+    base = WhisperForConditionalGeneration.from_pretrained(
+        a.model, torch_dtype=torch.float16 if torch.cuda.is_available() else torch.float32)
+    base.config.forced_decoder_ids = None; base.generation_config.forced_decoder_ids = None
+    base.generation_config.language, base.generation_config.task = "hindi", "transcribe"
+    model = PeftModel.from_pretrained(base, str(ck))
+    model.save_pretrained(f"{a.out}/adapter")
+    model.merge_and_unload().save_pretrained(f"{a.out}/merged"); proc.save_pretrained(f"{a.out}/merged")
+    json.dump({"finished_early_from": ck.name, "global_step": st["global_step"], "max_steps": st["max_steps"]},
+              open(f"{a.out}/finished_early.json", "w"), indent=1)
+    json.dump(vars(a), open(f"{a.out}/train_args.json", "w"), indent=1)
+    print(f"saved {a.out}/merged"); raise SystemExit(0)
 
 rows = [r for r in load_split("train", a.train_dir) if r["end"] - r["start"] <= 30.0]
 random.shuffle(rows)
