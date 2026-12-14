@@ -8,7 +8,8 @@ import soundfile as sf
 
 ROOT = Path(__file__).resolve().parents[1]
 BLIND = ROOT / "data/raw/subtask2_blindtest_wReadme"   # blind set + official scorer (inference/)
-SPLITS = {"test": ROOT / "data/raw/test", "train": ROOT / "data/raw/train", "blind": BLIND / "hindi"}
+SPLITS = {"test": ROOT / "data/raw/test", "train": ROOT / "data/raw/train", "blind": BLIND / "hindi",
+          "iv_test": ROOT / "data/raw/iv_test", "hiacc": ROOT / "data/raw/hiacc"}  # casual speech, made by casual_data.py
 
 
 def load_split(split, root=None):
