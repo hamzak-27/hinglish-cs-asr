@@ -29,6 +29,9 @@ ap.add_argument("--concat", type=float, default=0, help="join adjacent segments 
 ap.add_argument("--init_adapter", default="", help="continue training this saved LoRA adapter dir (e.g. a 2nd epoch) instead of a fresh one")
 ap.add_argument("--manifest", default="", help="train on re-cut clips from realign.py instead of the original segments")
 ap.add_argument("--warmup", type=int, default=200)
+ap.add_argument("--alpha", type=float, default=0, help="LoRA alpha (default 2 x rank; arXiv 2606.07608 finds 2r too high for Whisper)")
+ap.add_argument("--base_from_adapter", default="", help="merge this LoRA adapter into the base model first, then train on top (new LoRA or --full)")
+ap.add_argument("--full", action="store_true", help="full fine-tuning (all weights) instead of LoRA; use a small --lr like 1e-5")
 ap.add_argument("--merge_from", default="", help="finish early: merge this checkpoint dir into the base model and save; no training, no train data needed")
 a = ap.parse_args()
 random.seed(a.seed); torch.manual_seed(a.seed)
@@ -120,7 +123,11 @@ def collate(batch):
 
 
 cuda = torch.cuda.is_available()
-model = WhisperForConditionalGeneration.from_pretrained(a.model, torch_dtype=torch.float16 if cuda else torch.float32)
+bf16 = cuda and a.full and torch.cuda.is_bf16_supported()  # full FT: fp32 master weights + bf16 autocast
+model = WhisperForConditionalGeneration.from_pretrained(a.model, torch_dtype=torch.float16 if cuda and not a.full else torch.float32)
+if a.base_from_adapter:
+    from peft import PeftModel
+    model = PeftModel.from_pretrained(model, a.base_from_adapter).merge_and_unload(); print("merged into base:", a.base_from_adapter)
 model.config.forced_decoder_ids = None; model.generation_config.forced_decoder_ids = None
 model.generation_config.language, model.generation_config.task = "hindi", "transcribe"
 if a.specaug:
@@ -128,29 +135,35 @@ if a.specaug:
 
 mods = ["q_proj", "k_proj", "v_proj", "out_proj", "fc1", "fc2"]
 pref = {"both": r"model\.(encoder|decoder)", "encoder": r"model\.encoder", "decoder": r"model\.decoder"}[a.targets]
-cfg = LoraConfig(r=a.rank, lora_alpha=2 * a.rank, lora_dropout=0.05,
+cfg = LoraConfig(r=a.rank, lora_alpha=a.alpha or 2 * a.rank, lora_dropout=0.05,
                  target_modules=rf"{pref}\.layers\.\d+\..*({'|'.join(mods)})")
-if a.init_adapter:
+if a.full:
+    assert not a.init_adapter, "--full cannot continue a LoRA adapter; use --base_from_adapter"
+    for q in model.parameters(): q.requires_grad_(True)
+    n = sum(q.numel() for q in model.parameters()); print(f"full fine-tuning: {n / 1e6:.0f}M trainable parameters")
+elif a.init_adapter:
     from peft import PeftModel
     model = PeftModel.from_pretrained(model, a.init_adapter, is_trainable=True)
     print("continuing adapter", a.init_adapter)
 else:
     model = get_peft_model(model, cfg)
-model.print_trainable_parameters()
-# gradient checkpointing with a frozen base: the encoder input must require grad
-model.base_model.model.model.encoder.conv1.register_forward_hook(lambda m, i, o: o.requires_grad_(True))
+if not a.full:
+    model.print_trainable_parameters()
+    # gradient checkpointing with a frozen base: the encoder input must require grad
+    model.base_model.model.model.encoder.conv1.register_forward_hook(lambda m, i, o: o.requires_grad_(True))
 
 args = Seq2SeqTrainingArguments(
     output_dir=a.out, per_device_train_batch_size=a.bs, gradient_accumulation_steps=a.accum,
     learning_rate=a.lr, warmup_steps=min(200, max(a.max_steps // 10, 1)) if a.max_steps > 0 else a.warmup,
     num_train_epochs=a.epochs, max_steps=a.max_steps, lr_scheduler_type="linear",
-    fp16=cuda, gradient_checkpointing=True, gradient_checkpointing_kwargs={"use_reentrant": False},
+    fp16=cuda and not bf16, bf16=bf16, gradient_checkpointing=True, gradient_checkpointing_kwargs={"use_reentrant": False},
     logging_steps=25, save_steps=a.save_steps, save_total_limit=2, report_to=[],
     dataloader_num_workers=4 if cuda else 0, remove_unused_columns=False, label_names=["labels"], seed=a.seed,
     ddp_find_unused_parameters=False)  # multi-GPU: launch with torchrun --nproc_per_node N; --bs is per GPU
 trainer = Seq2SeqTrainer(model=model, args=args, train_dataset=DS(), data_collator=collate)
 ckpts = sorted(Path(a.out).glob("checkpoint-*"), key=lambda p: int(p.name.split("-")[1]))
-bad = [p.name for p in ckpts if not ((p / "adapter_model.safetensors").exists() and (p / "optimizer.pt").exists())]
+W = "model.safetensors" if a.full else "adapter_model.safetensors"
+bad = [p.name for p in ckpts if not (((p / W).exists() or a.full and any(p.glob("model-*.safetensors"))) and (p / "optimizer.pt").exists())]
 if bad: print("skipping incomplete checkpoints (weights or optimizer missing):", bad)
 ckpts = [p for p in ckpts if p.name not in bad]
 print("resuming from", ckpts[-1].name if ckpts else "scratch")
@@ -158,8 +171,11 @@ trainer.train(resume_from_checkpoint=str(ckpts[-1]) if ckpts else None)
 
 # save adapter + merged full model (for CTranslate2 conversion); with several GPUs only the main process saves
 if not trainer.is_world_process_zero(): raise SystemExit(0)
-model.save_pretrained(f"{a.out}/adapter")
-merged = model.merge_and_unload()
+if a.full:
+    merged = model.half() if cuda else model
+else:
+    model.save_pretrained(f"{a.out}/adapter")
+    merged = model.merge_and_unload()
 merged.save_pretrained(f"{a.out}/merged"); proc.save_pretrained(f"{a.out}/merged")
 json.dump(vars(a), open(f"{a.out}/train_args.json", "w"), indent=1)
 print("saved", a.out)

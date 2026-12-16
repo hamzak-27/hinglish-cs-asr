@@ -9,3 +9,5 @@ out/
 results/local_dev/
 # HiACC references: licence unclear (CC BY vs CC BY-NC), keep local
 results/hiacc/
+# CoSHE is CC BY-NC, keep local
+results/coshe/

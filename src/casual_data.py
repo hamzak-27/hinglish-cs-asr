@@ -83,6 +83,7 @@ def main():
     ap.add_argument("what", choices=["train", "test", "hiacc", "mix"]); ap.add_argument("--wav_dir"); ap.add_argument("--out"); ap.add_argument("--pairs")
     ap.add_argument("--hours", type=float, default=60); ap.add_argument("--in", dest="inp", nargs="*"); ap.add_argument("--only", type=int, nargs="*")
     ap.add_argument("--p", type=float, nargs=4, default=[.6, .25, .12, .03], help="share kept: conversation with/without English, extempore with/without")
+    ap.add_argument("--spk_max", type=float, default=600, help="train: most seconds kept per speaker")
     a = ap.parse_args(); rng = random.Random(0)
     if a.what == "mix":
         out = []
@@ -92,7 +93,7 @@ def main():
                 if s >= float(h) * 3600: break
                 out.append(r); s += r["end"] - r["start"]; n += 1
             print(f"mix: {p} {n} of {len(R)} clips, {s / 3600:.1f} h")
-            assert s >= .8 * float(h) * 3600, f"{p} has too little audio"
+            assert s >= .8 * float(h) * 3600 or os.environ.get("MIX_TAKE_ALL"), f"{p} has too little audio"
         with open(a.out, "w", encoding="utf-8") as f:
             for r in out: f.write(json.dumps(r, ensure_ascii=False) + "\n")
         return
@@ -109,7 +110,7 @@ def main():
         conv = r["scenario"] == "Conversation"
         p = a.p[(0 if conv else 2) + (0 if en else 1)] if a.what == "train" else (.5 if conv else .1) * en
         uid = f"iv{n:06d}"
-        if gs >= 1 and keep(f"{r['speaker_id']}{uid}", p) and spk[r["speaker_id"]] < (600 if a.what == "train" else 60):
+        if gs >= 1 and keep(f"{r['speaker_id']}{uid}", p) and spk[r["speaker_id"]] < (a.spk_max if a.what == "train" else 60):
             x = np.concatenate([audio(q) for q, _ in g]); sf.write(W / f"{uid}.wav", x, 16000, subtype="PCM_16"); d = len(x) / 16000
             out.append(dict(id=uid, rec=uid, start=0., end=round(d, 3), text=" ".join(t for _, t in g), spk=r["speaker_id"], kind=r["scenario"], wer=0))
             spk[r["speaker_id"]] += d; stat[r["scenario"]] += d / 3600
