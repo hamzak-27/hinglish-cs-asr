@@ -24,9 +24,9 @@ tags:
 
 Hindi words come out in Devanagari and English words mostly in Latin letters, in one transcript, without translating anything.
 
-- **First on the MUCS 2021 Hindi-English blind test:** 13.81 WER, compared with 16.43 for the best challenge entry.
-- **On casual speech, as accurate as a model twice its size, and 1.76× faster.**
-- **Far more accurate than other turbo-size or smaller Hinglish models,** about 20 or more WER points ahead on every test set below.
+- **MUCS 2021 Hindi-English blind test:** 13.81 WER, lower than every 2021 challenge entry (best: 16.43).
+- **On casual speech, tied (strict scoring) with the strongest open model we tested, which is twice its size, and 1.76× faster.**
+- **Well ahead of the other turbo-size or smaller open Hinglish models we tested** (DKube, Srota): 9 to 11 WER points on MUCS blind, over 20 on casual speech, 7 on HiACC (DKube). Srota is better on the MUCS test split.
 
 Two formats:
 

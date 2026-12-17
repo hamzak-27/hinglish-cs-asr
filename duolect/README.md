@@ -11,7 +11,7 @@ $ duolect meeting.m4a
 
 Hindi comes out in Devanagari and English in Latin letters, in one transcript, without translation. Under the hood it runs the [Duolect model](https://huggingface.co/Hamzakhan27/duolect-hinglish-turbo-ct2), a fine-tuned Whisper large-v3-turbo:
 - **MUCS 2021 Hindi-English blind test:** 13.81 WER, against 16.43 for the best challenge entry.
-- **Casual speech:** as accurate as a model twice its size, and 1.76× faster.
+- **Casual speech:** tied (strict scoring) with the strongest open model we tested, which is twice its size, and 1.76× faster.
 
 The full results and their caveats are in the [technical report](https://github.com/hamzak-27/hinglish-cs-asr/blob/main/docs/REPORT.md).
 

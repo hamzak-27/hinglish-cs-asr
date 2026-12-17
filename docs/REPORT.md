@@ -13,11 +13,11 @@ Duolect is Whisper large-v3-turbo (809M parameters), fine-tuned with LoRA for Hi
 
 | Claim | Evidence (section) |
 |---|---|
-| First on the MUCS 2021 Hindi-English blind test: **13.81 WER / 13.14 T-WER**, compared with 16.43 / 15.51 for the best 2021 entry | §5.1, official scorer |
+| MUCS 2021 Hindi-English blind test: **13.81 WER / 13.14 T-WER**, lower than every 2021 challenge entry (best: 16.43 / 15.51) | §4, §5.2, official scorer |
 | Ahead of the strongest open model, Trelis (large-v3, 1.55B), on MUCS blind: 0.9 WER, 95% CI 0.0 to 1.7 | §5.1 |
 | Tied with Trelis on casual speech under strict scoring; Trelis is 1.4 better when script is ignored | §5.2 |
 | 1.76× faster than Trelis on the same GPU, with the same settings | §6 |
-| About 20 or more WER points ahead of the other open Hinglish models of turbo size or smaller (DKube, Srota) on every test set we ran | §5 |
+| Ahead of the other open Hinglish models of turbo size or smaller that we tested (DKube, Srota) on MUCS blind (9 to 11 WER points), casual speech (over 20), HiACC (7, DKube) and CoSHE (earlier stage-7 model); Srota is better on the MUCS test split | §5 |
 
 **Not claimed:** "best Hinglish model overall". Trelis is clearly more accurate on accented read speech (HiACC) and on podcasts (CoSHE). Srota scores better on the MUCS *test* split.
 
