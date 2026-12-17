@@ -1,0 +1,42 @@
+[build-system]
+requires = ["hatchling>=1.24"]
+build-backend = "hatchling.build"
+
+[project]
+name = "duolect"
+version = "0.1.0"
+description = "Offline Hinglish (Hindi-English code-switched) speech recognition with a fine-tuned Whisper turbo model"
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+requires-python = ">=3.9"
+authors = [{ name = "Hamza Khan" }]
+keywords = ["hinglish", "speech-recognition", "asr", "whisper", "code-switching", "hindi", "transcription"]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Intended Audience :: Developers",
+    "Natural Language :: Hindi",
+    "Natural Language :: English",
+    "Programming Language :: Python :: 3",
+    "Topic :: Multimedia :: Sound/Audio :: Speech",
+    "Topic :: Scientific/Engineering :: Artificial Intelligence",
+]
+dependencies = [
+    "faster-whisper>=1.1.0",
+    "numpy",
+]
+
+[project.optional-dependencies]
+gpu = ["nvidia-cublas-cu12", "nvidia-cudnn-cu12>=9,<10"]
+transformers = ["transformers>=4.40", "torch"]
+
+[project.scripts]
+duolect = "duolect.cli:main"
+
+[project.urls]
+Homepage = "https://github.com/hamzak-27/hinglish-cs-asr/tree/main/duolect"
+Model = "https://huggingface.co/Hamzakhan27/duolect-hinglish-turbo-ct2"
+Report = "https://github.com/hamzak-27/hinglish-cs-asr/blob/main/docs/REPORT.md"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/duolect"]
