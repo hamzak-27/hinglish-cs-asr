@@ -11,3 +11,6 @@ results/local_dev/
 results/hiacc/
 # CoSHE is CC BY-NC, keep local
 results/coshe/
+
+# package test clips (public MUCS samples) are tracked
+!duolect/tests/data/

@@ -1,29 +1,36 @@
-# Hinglish Speech Recognition with Whisper
-
-> 🚧 Work in progress.
+# Duolect: offline Hinglish speech recognition
 
 Many Indian speakers switch between Hindi and English inside one sentence: *"इस tutorial में हम impress window के बारे में सीखेंगे"*. Off-the-shelf Whisper struggles with this. It writes English words in Devanagari, misses words at the switch points, or translates instead of transcribing.
 
-This repo fine-tunes Whisper (LoRA) on the public **MUCS 2021 Hindi-English** corpus and measures errors where the language switches, not only overall WER.
+**Duolect** is a Whisper large-v3-turbo fine-tuned for Hinglish, plus a pip toolkit to use it offline.
 
-## What's here
-
-- `src/mucs.py`: loader for MUCS 2021 (OpenSLR 104)
-- `src/metrics.py`: WER, CER, and code-switching metrics (errors near a Hindi↔English switch, per-script errors)
-- `src/run_asr.py`, `src/evaluate.py`: transcribe with faster-whisper and score
-- `src/train_lora.py`: LoRA fine-tuning (Hugging Face transformers + PEFT)
-- `notebooks/train_lora_gpu.ipynb`: full pipeline on a Colab or Kaggle T4: download data, train, export, evaluate
-
-## Run it
+- **MUCS 2021 Hindi-English blind test:** 13.81 WER (official scorer), against 16.43 for the best 2021 challenge entry.
+- **Casual speech:** as accurate as the strongest open model, which is twice its size, and 1.76× faster.
+- **Smaller models:** about 20 or more WER points ahead of other open Hinglish models of turbo size or smaller.
 
 ```bash
-pip install faster-whisper jiwer pandas soundfile tqdm
-# MUCS 2021 Hindi-English test set: https://www.openslr.org/104/ -> extract to data/raw/test
-cd src
-python run_asr.py --model small --lang hi --subset 100
-python evaluate.py
+pip install "duolect[gpu]"        # or: pip install duolect   (CPU)
+duolect talk.mp3
 ```
+
+| | |
+|---|---|
+| pip package | [`duolect`](https://pypi.org/project/duolect/), source in [`duolect/`](duolect/) |
+| Models | [`Hamzakhan27/duolect-hinglish-turbo`](https://huggingface.co/Hamzakhan27/duolect-hinglish-turbo) (transformers), [`-ct2`](https://huggingface.co/Hamzakhan27/duolect-hinglish-turbo-ct2) (faster-whisper) |
+| Technical report | [`docs/REPORT.md`](docs/REPORT.md): every result, the negative results, caveats, and how to check the numbers |
+
+## Research code in this repo
+
+- `src/mucs.py`: loader for MUCS 2021 (OpenSLR 104).
+- `src/metrics.py`, `src/official.py`, `src/compare.py`: our scoring, the official MUCS scorer, and paired bootstrap comparisons between models.
+- `src/run_asr.py`, `src/evaluate.py`: decode with faster-whisper and score.
+- `src/train_lora.py`, `src/realign.py`, `src/casual_data.py`: LoRA training, re-cutting MUCS clips at word pauses, and preparing IndicVoices data.
+- `results/<split>/*.jsonl`: model outputs behind the published numbers, for MUCS blind, MUCS test and IndicVoices.
+- `notebooks/train_lora_gpu.ipynb`: training pipeline for Colab or Kaggle.
 
 ## License
 
-Code: MIT. MUCS 2021 data: CC BY-SA 4.0 (OpenSLR 104).
+- **Code:** MIT.
+- **Model weights:** CC BY-SA 4.0.
+- **MUCS 2021 data:** CC BY-SA 4.0 (OpenSLR 104).
+- **IndicVoices:** CC BY 4.0 (AI4Bharat).

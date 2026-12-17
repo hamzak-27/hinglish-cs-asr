@@ -61,8 +61,34 @@ def load_audio(audio: AudioInput) -> np.ndarray:
     if isinstance(audio, np.ndarray):
         x = audio.astype(np.float32)
         return x.mean(axis=1) if x.ndim > 1 else x
-    from faster_whisper import decode_audio
-    return decode_audio(str(audio), sampling_rate=SAMPLE_RATE)
+    return _decode(str(audio))
+
+
+def _decode(path: str) -> np.ndarray:
+    """Decode with PyAV to 16 kHz mono float32. Our own copy of faster_whisper.decode_audio, because
+    faster-whisper 1.2.1 passes an argument that PyAV 19 removed (metadata_errors)."""
+    import av
+    try:
+        container = av.open(path, mode="r", metadata_errors="ignore")
+    except TypeError:
+        container = av.open(path, mode="r")
+    with container:
+        if not container.streams.audio:
+            raise ValueError(f"no audio stream in {path}")
+        stream = container.streams.audio[0]
+        resampler = av.audio.resampler.AudioResampler(format="s16", layout="mono", rate=SAMPLE_RATE)
+        chunks = []
+        try:
+            for frame in container.decode(stream):
+                for f in resampler.resample(frame):
+                    chunks.append(f.to_ndarray().reshape(-1))
+        except av.error.InvalidDataError:  # truncated file: keep what was decoded
+            pass
+        for f in resampler.resample(None):
+            chunks.append(f.to_ndarray().reshape(-1))
+    if not chunks:
+        return np.zeros(0, np.float32)
+    return np.concatenate(chunks).astype(np.float32) / 32768.0
 
 
 def _announce_download(name: str) -> None:
@@ -165,9 +191,12 @@ class Duolect:
             device = "cuda" if torch.cuda.is_available() else "cpu"
         self.device = device
         self.compute_type = "float16" if device == "cuda" else "float32"
+        import transformers
+        major, minor = (int(p) for p in transformers.__version__.split(".")[:2])
+        key = "dtype" if (major, minor) >= (4, 56) else "torch_dtype"  # renamed in 4.56, old name dropped in 5
         self._tf = pipeline("automatic-speech-recognition", model=self.model_name,
-                            torch_dtype=torch.float16 if device == "cuda" else torch.float32,
-                            device="cuda:0" if device == "cuda" else "cpu")
+                            device="cuda:0" if device == "cuda" else "cpu",
+                            **{key: torch.float16 if device == "cuda" else torch.float32})
 
     def _run_tf(self, x, beam_size, batch_size):
         dur = len(x) / SAMPLE_RATE
