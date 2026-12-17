@@ -1,0 +1,54 @@
+name: duolect release
+
+# Push a tag like duolect-v0.1.1 to run the tests, build, and publish to PyPI with Trusted Publishing.
+# PyPI publisher settings: owner hamzak-27, repository hinglish-cs-asr, workflow duolect-release.yml, environment pypi.
+on:
+  push:
+    tags: ["duolect-v*"]
+
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    uses: ./.github/workflows/duolect-ci.yml
+
+  build:
+    needs: tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Check the tag matches the package version
+        run: |
+          v=$(python -c "import tomllib;print(tomllib.load(open('duolect/pyproject.toml','rb'))['project']['version'])")
+          test "duolect-v$v" = "${GITHUB_REF_NAME}" || { echo "tag ${GITHUB_REF_NAME} != duolect-v$v"; exit 1; }
+      - name: Build sdist and wheel
+        run: |
+          python -m pip install --upgrade build
+          python -m build duolect --outdir dist
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dist
+          path: dist/
+
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: pypi
+      url: https://pypi.org/project/duolect/
+    permissions:
+      id-token: write   # Trusted Publishing (OIDC); no API token stored anywhere
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: dist
+          path: dist/
+      - name: Publish to PyPI (with provenance attestations)
+        uses: pypa/gh-action-pypi-publish@release/v1
+        with:
+          packages-dir: dist/
+          attestations: true

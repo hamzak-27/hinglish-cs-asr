@@ -1,0 +1,74 @@
+name: duolect CI
+
+on:
+  push:
+    paths: ["duolect/**", ".github/workflows/duolect-*.yml"]
+  pull_request:
+    paths: ["duolect/**", ".github/workflows/duolect-*.yml"]
+  workflow_call:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  PYTHONIOENCODING: utf-8
+
+jobs:
+  unit:
+    name: install + unit tests (${{ matrix.os }}, py${{ matrix.python }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+        python: ["3.10", "3.12"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - name: Build wheel and install it (as a user would)
+        shell: bash
+        run: |
+          python -m pip install --upgrade pip build pytest
+          python -m build duolect --outdir dist
+          python -m pip install dist/*.whl
+      - name: Unit tests
+        working-directory: duolect
+        run: python -m pytest -q tests
+      - name: CLI smoke
+        run: duolect --version
+
+  inference:
+    name: real CPU inference (${{ matrix.os }})
+    needs: unit
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    env:
+      DUOLECT_INFERENCE: "1"
+      DUOLECT_DEVICE: cpu
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Cache the model (1.6 GB)
+        uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/hf-cache
+          key: hf-${{ runner.os }}-duolect-hinglish-turbo-ct2-v1
+      - name: Build wheel and install it
+        shell: bash
+        run: |
+          python -m pip install --upgrade pip build pytest
+          python -m build duolect --outdir dist
+          python -m pip install dist/*.whl
+      - name: Transcribe two public MUCS clips on CPU
+        working-directory: duolect
+        env:
+          HF_HUB_CACHE: ${{ runner.temp }}/hf-cache
+        run: python -m pytest -q -s tests/test_inference.py

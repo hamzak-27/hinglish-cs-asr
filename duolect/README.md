@@ -1,13 +1,15 @@
 # Duolect
 
-Offline speech recognition for **Hinglish**, speech that switches between Hindi and English in the same sentence.
+**An offline Hinglish speech recognition toolkit for developers.** Hinglish is speech that switches between Hindi and English in the same sentence.
+
+You can build Duolect into subtitle generators, video editors, transcription pipelines, education tools and voice apps.
 
 ```
 $ duolect meeting.m4a
 यार अभी कोई meeting है क्या मैं थोड़ा late हो जाऊँगा
 ```
 
-Hindi comes out in Devanagari and English in Latin letters, in one transcript, without translation. Under the hood it runs [Duolect](https://huggingface.co/Hamzakhan27/duolect-hinglish-turbo-ct2), a fine-tuned Whisper large-v3-turbo:
+Hindi comes out in Devanagari and English in Latin letters, in one transcript, without translation. Under the hood it runs the [Duolect model](https://huggingface.co/Hamzakhan27/duolect-hinglish-turbo-ct2), a fine-tuned Whisper large-v3-turbo:
 - **MUCS 2021 Hindi-English blind test:** 13.81 WER, against 16.43 for the best challenge entry.
 - **Casual speech:** as accurate as a model twice its size, and 1.76× faster.
 
@@ -22,7 +24,8 @@ pip install duolect            # CPU, or GPU if CUDA 12 + cuDNN 9 are already in
 pip install "duolect[gpu]"     # NVIDIA GPU: also installs the CUDA 12 libraries from pip
 ```
 
-- **Python:** 3.9 or newer.
+- **Python:** 3.10 or newer.
+- **Tested:** on Linux, Windows and macOS (CPU) on every change, and on an NVIDIA GPU before each release.
 - **First run:** the model (about 1.6 GB) downloads from Hugging Face once and is cached after that.
 - **Audio formats:** WAV, MP3, M4A, MP4 and other common formats are read directly. FFmpeg is not needed.
 - **Speed (about 5 s clips):**

@@ -2,6 +2,8 @@
 from __future__ import annotations
 
 import json
+import os
+import sys
 import time
 import warnings
 from dataclasses import asdict, dataclass, field
@@ -63,6 +65,21 @@ def load_audio(audio: AudioInput) -> np.ndarray:
     return decode_audio(str(audio), sampling_rate=SAMPLE_RATE)
 
 
+def _announce_download(name: str) -> None:
+    """Tell the user once that the first run downloads the model (otherwise it looks stuck)."""
+    if os.path.isdir(name):
+        return
+    try:
+        from huggingface_hub import try_to_load_from_cache
+        hit = try_to_load_from_cache(name, "config.json")
+        if isinstance(hit, str):
+            return
+    except Exception:
+        return
+    print(f"[duolect] downloading model {name} (about 1.6 GB, first run only; cached after that)",
+          file=sys.stderr, flush=True)
+
+
 def vad_pieces(x: np.ndarray, max_s: float = CHUNK_S, threshold: float = 0.3):
     """Speech regions (Silero VAD, as in faster-whisper), joined with their neighbours into pieces of at most max_s
     seconds. Returns (start_sample, end_sample) pairs."""
@@ -90,6 +107,7 @@ class Duolect:
             raise ValueError("backend must be 'faster-whisper' or 'transformers'")
         self.backend = backend
         self.model_name = model or (CT2_MODEL if backend == "faster-whisper" else HF_MODEL)
+        _announce_download(self.model_name)
         if backend == "faster-whisper":
             self._load_fw(device, compute_type, cpu_threads)
         else:
