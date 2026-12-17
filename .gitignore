@@ -14,3 +14,4 @@ results/coshe/
 
 # package test clips (public MUCS samples) are tracked
 !duolect/tests/data/
+!duolect/tests/data/*.wav
