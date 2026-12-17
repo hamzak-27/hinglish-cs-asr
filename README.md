@@ -5,8 +5,8 @@ Many Indian speakers switch between Hindi and English inside one sentence: *"इ
 **Duolect** is a Whisper large-v3-turbo fine-tuned for Hinglish, plus a pip toolkit to use it offline.
 
 - **MUCS 2021 Hindi-English blind test:** 13.81 WER (official scorer), against 16.43 for the best 2021 challenge entry.
-- **Casual speech:** as accurate as the strongest open model, which is twice its size, and 1.76× faster.
-- **Smaller models:** about 20 or more WER points ahead of other open Hinglish models of turbo size or smaller.
+- **Casual speech:** tied (strict scoring) with the strongest open model we tested, which is twice its size, and 1.76× faster.
+- **Smaller models:** well ahead of the other open turbo-size or smaller Hinglish models we tested (9 to 11 WER points on MUCS blind, over 20 on casual speech).
 
 ```bash
 pip install "duolect[gpu]"        # or: pip install duolect   (CPU)
